@@ -1,5 +1,5 @@
 # Runs the Telegram goals bot (bot/bot.mjs) every 30 minutes: handles button taps and sends due messages.
-# Needs repository secrets TELEGRAM_TOKEN, SUPABASE_SERVICE_KEY and variables VITE_SUPABASE_URL, ENGLISH_USER_ID.
+# Needs one repository secret: TELEGRAM_TOKEN. Its state is kept on the `bot-state` branch (bot/state.json).
 name: Telegram goals bot
 
 on:
@@ -7,7 +7,8 @@ on:
     - cron: '*/30 * * * *'
   workflow_dispatch:
 
-permissions: {}
+permissions:
+  contents: write
 
 concurrency:
   group: telegram-bot
@@ -19,20 +20,32 @@ jobs:
     timeout-minutes: 3
     steps:
       - uses: actions/checkout@v4
-        with:
-          sparse-checkout: bot
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - name: Run the bot
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
-          SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
-          ENGLISH_USER_ID: ${{ vars.ENGLISH_USER_ID }}
         run: |
-          if [ -z "$TELEGRAM_TOKEN" ] || [ -z "$SUPABASE_SERVICE_KEY" ]; then
-            echo "Bot secrets are not set yet (see bot/README.md); nothing to do."
+          if [ -z "$TELEGRAM_TOKEN" ]; then
+            echo "TELEGRAM_TOKEN is not set yet (see bot/README.md); nothing to do."
             exit 0
           fi
+          # Restore the state from the bot-state branch, if it exists.
+          if git fetch --depth=1 origin bot-state 2>/dev/null; then
+            git show FETCH_HEAD:state.json > bot/state.json
+          fi
           node bot/bot.mjs
+          # Save the state back to the bot-state branch (only when it changed).
+          cp bot/state.json "$RUNNER_TEMP/state.json"
+          git config user.name "goals-bot"
+          git config user.email "goals-bot@users.noreply.github.com"
+          if git rev-parse --verify -q FETCH_HEAD >/dev/null && git ls-remote --exit-code origin bot-state >/dev/null 2>&1; then
+            git checkout -q -B bot-state FETCH_HEAD
+          else
+            git checkout -q --orphan bot-state
+            git rm -rfq . || true
+          fi
+          cp "$RUNNER_TEMP/state.json" state.json
+          git add state.json
+          git diff --cached --quiet || { git commit -qm "bot state"; git push -q origin bot-state; }

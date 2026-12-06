@@ -47,14 +47,18 @@ export function sportStatus(state, nowIl) {
   return { count, need, trainedToday, skippedToday, daysLeft, urgent: need > 0 && need >= daysLeft };
 }
 
-export function englishStatus(progress, nowIl) {
-  if (!progress) return null;
-  const doneToday = progress.lastActiveDate === nowIl.date && progress.xpToday > 0;
-  const streak =
-    progress.lastActiveDate === nowIl.date || progress.lastActiveDate === shiftDate(nowIl.date, -1)
-      ? progress.streak
-      : 0;
-  return { doneToday, xpToday: doneToday ? progress.xpToday : 0, streak };
+/** English: state.english maps a date to the minutes she reported for that day. */
+export function englishStatus(state, nowIl) {
+  const log = state.english ?? {};
+  const minutes = log[nowIl.date] ?? 0;
+  let day = minutes > 0 ? nowIl.date : shiftDate(nowIl.date, -1);
+  let streak = 0;
+  while ((log[day] ?? 0) > 0) {
+    streak++;
+    day = shiftDate(day, -1);
+  }
+  const weekDays = weekDates(nowIl).filter((d) => (log[d] ?? 0) > 0).length;
+  return { doneToday: minutes > 0, minutes, streak, weekDays };
 }
 
 /** Which message is due now? Returns { kind, key } or null. A slot is sent once, even if the run is late. */
@@ -85,33 +89,37 @@ function sportLine(s) {
 }
 
 function englishLine(e) {
-  if (!e) return '📚 אנגלית: אין חיבור לנתונים (בדקי שהתחברת באפליקציה).';
-  const streak = e.streak > 0 ? ` 🔥 רצף ${e.streak}` : '';
-  return e.doneToday ? `📚 אנגלית: למדת היום ✅ (${e.xpToday} XP)${streak}` : `📚 אנגלית: עוד לא למדת היום.${streak}`;
+  const streak = e.streak > 1 ? ` 🔥 רצף ${e.streak} ימים` : '';
+  return e.doneToday ? `📚 אנגלית: ${e.minutes} דקות היום ✅${streak}` : `📚 אנגלית: עוד לא היום.${streak}`;
 }
 
-export function buttons(s) {
-  const row = [];
-  if (!s.trainedToday) row.push({ text: '💪 התאמנתי', callback_data: 'trained' });
-  if (!s.trainedToday && !s.skippedToday && s.need > 0 && !s.urgent)
-    row.push({ text: '😴 לא היום', callback_data: 'skip' });
-  if (s.trainedToday) row.push({ text: '↩️ ביטול אימון', callback_data: 'undo' });
-  return row.length ? { inline_keyboard: [row] } : undefined;
+/** Tap-only answers: sport yes/no, and how many minutes of English. */
+export function buttons(s, e) {
+  const rows = [];
+  if (!s.trainedToday) {
+    const row = [{ text: '💪 התאמנתי', callback_data: 'trained' }];
+    if (!s.skippedToday && s.need > 0 && !s.urgent) row.push({ text: '😴 לא היום', callback_data: 'skip' });
+    rows.push(row);
+  } else rows.push([{ text: '↩️ ביטול אימון', callback_data: 'undo' }]);
+  if (!e.doneToday) {
+    rows.push([10, 20, 30, 45].map((m) => ({ text: `📚 ${m} דק׳`, callback_data: `en:${m}` })));
+  } else rows.push([{ text: '↩️ ביטול אנגלית', callback_data: 'en:0' }]);
+  return { inline_keyboard: rows };
 }
 
 /** Text for a message kind, or null when nothing is worth saying (reminders stay quiet when all is done). */
 export function compose(kind, s, e) {
   const body = [sportLine(s), englishLine(e)].join('\n');
   const sportPending = !s.trainedToday && s.need > 0 && !s.skippedToday;
-  const englishPending = e ? !e.doneToday : false;
+  const englishPending = !e.doneToday;
   if (kind === 'status') return `המצב כרגע 📍\n\n${body}`;
-  if (kind === 'morning') return `בוקר טוב! ☀️ היעדים להיום:\n\n${body}`;
+  if (kind === 'morning') return `בוקר טוב! ☀️ היעדים להיום:\n\n${body}\n\nכשתסיימי, לחצי על הכפתורים 👇`;
   if (kind === 'reminder') {
     if (!sportPending && !englishPending) return null;
-    return `תזכורת קטנה ⏰\n\n${body}`;
+    return `תזכורת קטנה ⏰ מה עשית עד עכשיו?\n\n${body}`;
   }
   if (kind === 'evening')
-    return `סיכום היום 🌙\n\n${body}\n\n${s.trainedToday && (e?.doneToday ?? true) ? 'יום מצוין, כל הכבוד!' : 'מחר ממשיכים, צעד קטן כל יום.'}`;
+    return `סיכום היום 🌙 מה עשית היום?\n\n${body}\n\n${s.trainedToday && e.doneToday ? 'יום מצוין, כל הכבוד!' : 'מחר ממשיכים, צעד קטן כל יום.'}`;
   if (kind === 'weekly') {
     const ok = s.need === 0;
     return `סיכום שבועי 📊\n\n${body}\n\n${ok ? 'עמדת ביעד השבוע, כל הכבוד! 🎉' : `חסרים עוד ${s.need} אימונים ליעד – יש עוד ${s.daysLeft} ימים.`}`;

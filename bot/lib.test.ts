@@ -32,13 +32,14 @@ describe('bot logic', () => {
 
   it('stays quiet in a reminder when everything is done', () => {
     const s = sportStatus({ trainings: ['2026-12-09', '2026-12-07', '2026-12-06'] }, wed);
-    const e = englishStatus({ lastActiveDate: '2026-12-09', xpToday: 30, streak: 4 }, wed);
+    const e = englishStatus({ english: { '2026-12-09': 20, '2026-12-08': 10 } }, wed);
     expect(compose('reminder', s, e)).toBeNull();
     expect(compose('evening', s, e)).toContain('יום מצוין');
+    expect(e).toMatchObject({ doneToday: true, minutes: 20, streak: 2, weekDays: 2 });
   });
 
-  it('English: no study today resets nothing but reports not done', () => {
-    const e = englishStatus({ lastActiveDate: '2026-12-08', xpToday: 40, streak: 7 }, wed);
-    expect(e).toEqual({ doneToday: false, xpToday: 0, streak: 7 });
+  it('English streak survives a day that has not been reported yet', () => {
+    const e = englishStatus({ english: { '2026-12-08': 15, '2026-12-07': 15 } }, wed);
+    expect(e).toMatchObject({ doneToday: false, streak: 2 });
   });
 });
