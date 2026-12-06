@@ -1,10 +1,10 @@
-# Runs the Telegram goals bot (bot/bot.mjs) every 30 minutes: handles button taps and sends due messages.
+# Runs the Telegram goals bot (bot/bot.mjs) every 10 minutes: handles button taps and sends due messages.
 # Needs one repository secret: TELEGRAM_TOKEN. Its state is kept on the `bot-state` branch (bot/state.json).
 name: Telegram goals bot
 
 on:
   schedule:
-    - cron: '*/30 * * * *'
+    - cron: '*/10 * * * *'
   workflow_dispatch:
 
 permissions:
