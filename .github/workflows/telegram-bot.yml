@@ -1,0 +1,38 @@
+# Runs the Telegram goals bot (bot/bot.mjs) every 30 minutes: handles button taps and sends due messages.
+# Needs repository secrets TELEGRAM_TOKEN, SUPABASE_SERVICE_KEY and variables VITE_SUPABASE_URL, ENGLISH_USER_ID.
+name: Telegram goals bot
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: telegram-bot
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: bot
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run the bot
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          ENGLISH_USER_ID: ${{ vars.ENGLISH_USER_ID }}
+        run: |
+          if [ -z "$TELEGRAM_TOKEN" ] || [ -z "$SUPABASE_SERVICE_KEY" ]; then
+            echo "Bot secrets are not set yet (see bot/README.md); nothing to do."
+            exit 0
+          fi
+          node bot/bot.mjs

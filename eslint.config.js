@@ -6,7 +6,19 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['dist', 'coverage', '**/node_modules', 'server/dist', 'data', '.claude/worktrees', 'test-results', 'playwright-report', 'android'] },
+  {
+    ignores: [
+      'dist',
+      'coverage',
+      '**/node_modules',
+      'server/dist',
+      'data',
+      '.claude/worktrees',
+      'test-results',
+      'playwright-report',
+      'android',
+    ],
+  },
   {
     files: ['**/*.{js,mjs,cjs,ts,tsx}'],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
@@ -29,7 +41,7 @@ export default tseslint.config(
   },
   {
     // Node-side code: server, configs and tooling.
-    files: ['server/**/*.{js,ts}', '*.config.{js,ts}', 'tools/**/*.{js,mjs,cjs}', 'e2e/**/*.ts'],
+    files: ['server/**/*.{js,ts}', '*.config.{js,ts}', 'tools/**/*.{js,mjs,cjs}', 'bot/**/*.mjs', 'e2e/**/*.ts'],
     languageOptions: { globals: { ...globals.node } },
   },
   {
