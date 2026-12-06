@@ -11,6 +11,7 @@ import {
   pruneByDate,
   pruneSent,
   rollTasks,
+  weekDates,
 } from './lib.mjs';
 
 const TELEGRAM_TOKEN = (process.env.TELEGRAM_TOKEN ?? '').trim();
@@ -18,6 +19,8 @@ if (!TELEGRAM_TOKEN) {
   console.error('Missing TELEGRAM_TOKEN');
   process.exit(1);
 }
+const NUTRITION_URL = (process.env.NUTRITION_URL ?? '').trim();
+const NUTRITION_TOKEN = (process.env.NUTRITION_TOKEN ?? '').trim();
 const STATE_FILE = new URL('./state.json', import.meta.url);
 
 const tg = async (method, body) => {
@@ -34,6 +37,48 @@ const tg = async (method, body) => {
   return json.result;
 };
 
+/** One read-only get_day call to the nutrition app (MCP over HTTP). Returns null when anything goes wrong. */
+async function nutritionDay(date) {
+  try {
+    const res = await fetch(NUTRITION_URL, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${NUTRITION_TOKEN}`,
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'get_day', arguments: { date } },
+      }),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const raw = await res.text();
+    const json = JSON.parse(
+      raw.startsWith('event:') || raw.startsWith('data:')
+        ? raw
+            .split('\n')
+            .find((l) => l.startsWith('data:'))
+            .slice(5)
+        : raw,
+    );
+    const out = json.result?.structuredContent ?? JSON.parse(json.result?.content?.[0]?.text ?? 'null');
+    const day = out?.result ?? out;
+    if (!day?.totals || !day?.goals) throw new Error('unexpected answer');
+    return {
+      proteinG: day.totals.proteinG ?? 0,
+      calories: day.totals.calories ?? 0,
+      goalProtein: day.goals.proteinG,
+      goalCalories: day.goals.calories,
+    };
+  } catch (err) {
+    console.error(`Nutrition app unavailable (${err.message}); using the buttons instead.`);
+    return null;
+  }
+}
+
 const state = existsSync(STATE_FILE) ? JSON.parse(readFileSync(STATE_FILE, 'utf8')) : {};
 state.trainings = state.trainings ?? [];
 state.english = state.english ?? {};
@@ -41,7 +86,19 @@ state.nutrition = state.nutrition ?? {};
 const nowIl = israelNow();
 rollTasks(state, nowIl.date);
 
-const ctx = () => buildCtx(state, nowIl);
+// Today's figures from the nutrition app, when it is configured and answers (read once per run).
+let nutritionApi = NUTRITION_URL && NUTRITION_TOKEN ? await nutritionDay(nowIl.date) : null;
+if (nutritionApi && dueMessage(state, nowIl)?.kind === 'weekly') {
+  // The weekly summary counts the days of this week that reached the goals.
+  const days = await Promise.all(weekDates(nowIl).map((d) => (d === nowIl.date ? nutritionApi : nutritionDay(d))));
+  nutritionApi = {
+    ...nutritionApi,
+    weekProtein: days.filter((d) => d && d.proteinG >= d.goalProtein).length,
+    weekCalories: days.filter((d) => d && d.calories > 0 && d.calories <= d.goalCalories).length,
+  };
+}
+
+const ctx = () => buildCtx(state, nowIl, nutritionApi);
 const send = (text) => tg('sendMessage', { chat_id: state.chatId, text, reply_markup: buttons(ctx()) });
 
 /** Updates the message whose button she tapped, so old messages never show stale buttons. */

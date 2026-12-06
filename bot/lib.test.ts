@@ -72,6 +72,30 @@ describe('English and nutrition', () => {
   });
 });
 
+describe('nutrition from the app', () => {
+  const api = { proteinG: 126.5, calories: 1511, goalProtein: 120, goalCalories: 1700 };
+
+  it('marks protein met right away and judges calories only late in the day', () => {
+    const noon = buildCtx(fresh(), wed, api).n;
+    expect(noon).toMatchObject({ linked: true, protein: true, calories: null });
+    const night = buildCtx(fresh(), { ...wed, hour: 22 }, api).n;
+    expect(night.calories).toBe(true);
+    expect(buildCtx(fresh(), wed, { ...api, calories: 1800 }).n.calories).toBe(false);
+  });
+
+  it('shows figures, no nutrition buttons, and a hint when nothing was logged', () => {
+    const ctx = buildCtx(fresh(), wed, api);
+    expect(compose('status', ctx)).toContain('חלבון 127/120 גרם');
+    const data = buttons(ctx)
+      .inline_keyboard.flat()
+      .map((b: { callback_data: string }) => b.callback_data);
+    expect(data.some((d: string) => d.startsWith('np:') || d.startsWith('nc:'))).toBe(false);
+    const empty = buildCtx(fresh(), { ...wed, hour: 19 }, { ...api, proteinG: 0, calories: 0 });
+    expect(compose('status', empty)).toContain('עוד לא נרשם אוכל');
+    expect(compose('reminder', empty)).toContain('תזכורת');
+  });
+});
+
 describe('tasks', () => {
   it('parses one task per line without bullets', () => {
     expect(parseTasks('+ לקנות חלב\n- להתקשר לרופא\n3. לשלוח קורות חיים\n\n/start')).toEqual([
