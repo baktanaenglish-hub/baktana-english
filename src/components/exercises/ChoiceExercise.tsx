@@ -48,18 +48,24 @@ export function ChoiceExercise({ exercise, locked, onCheck }: Props) {
       <div className="exercise">
         {exercise.newWord ? (
           <>
-            {/* Taught first, then asked: the card is the prompt, so the question is not repeated under it. */}
-            <div className="new-word" role="note" aria-label={`מילה חדשה: ${english} – ${hebrew}`}>
+            {/* The card shows only the word being asked; its translation is the answer, so it stays hidden until the check. */}
+            <div className="new-word" role="note" aria-label={locked ? `מילה חדשה: ${english} – ${hebrew}` : `מילה חדשה: ${exercise.prompt}`}>
               <span className="new-word-badge">
                 <Icon name="sparkles" /> מילה חדשה
               </span>
-              <div className="new-word-main">
+              <div className="new-word-main" style={englishOptions && !locked ? { visibility: 'hidden' } : undefined}>
                 <SpeakButton text={english} />
                 <span dir="ltr" className={`new-word-en${englishOptions ? '' : ' prompt-word'}`}>
                   {english}
                 </span>
               </div>
-              <span className={`new-word-he${englishOptions ? ' prompt-word' : ''}`}>{hebrew}</span>
+              <span
+                className={`new-word-he${englishOptions ? ' prompt-word' : ''}`}
+                style={!englishOptions && !locked ? { visibility: 'hidden' } : undefined}
+                aria-hidden={!englishOptions && !locked ? true : undefined}
+              >
+                {hebrew}
+              </span>
             </div>
             <h2 className="exercise-title">{englishOptions ? 'בחרו את המילה באנגלית' : 'בחרו את הפירוש בעברית'}</h2>
           </>
