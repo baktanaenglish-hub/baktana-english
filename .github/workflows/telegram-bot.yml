@@ -1,5 +1,5 @@
 # Runs the Telegram goals bot (bot/bot.mjs) every 10 minutes: handles button taps and sends due messages.
-# Needs one repository secret: TELEGRAM_TOKEN. Its state is kept on the `bot-state` branch (bot/state.json).
+# Needs the repository secret TELEGRAM_TOKEN; NUTRITION_URL and NUTRITION_TOKEN are optional (nutrition app). Its state is kept on the `bot-state` branch (bot/state.json).
 name: Telegram goals bot
 
 on:
@@ -26,6 +26,8 @@ jobs:
       - name: Run the bot
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          NUTRITION_URL: ${{ secrets.NUTRITION_URL }}
+          NUTRITION_TOKEN: ${{ secrets.NUTRITION_TOKEN }}
         run: |
           if [ -z "$TELEGRAM_TOKEN" ]; then
             echo "TELEGRAM_TOKEN is not set yet (see bot/README.md); nothing to do."

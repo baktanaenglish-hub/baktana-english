@@ -61,13 +61,35 @@ export function englishStatus(state, nowIl) {
   return { doneToday: minutes > 0, minutes, streak, weekDays };
 }
 
-/** Nutrition: state.nutrition[date] = { protein, calories }, each true / false, or missing (not answered yet). */
-export function nutritionStatus(state, nowIl) {
+/**
+ * Nutrition. With `api` (today's figures from the nutrition app: { proteinG, calories, goalProtein, goalCalories,
+ * weekProtein?, weekCalories? }) the answers come from the app; otherwise from the buttons:
+ * state.nutrition[date] = { protein, calories }, each true / false, or missing (not answered yet).
+ */
+export function nutritionStatus(state, nowIl, api = null) {
+  if (api) {
+    const late = nowIl.hour >= EVENING_HOUR;
+    const logged = api.calories > 0;
+    return {
+      linked: true,
+      logged,
+      proteinG: api.proteinG,
+      goalProtein: api.goalProtein,
+      caloriesTotal: api.calories,
+      goalCalories: api.goalCalories,
+      // Protein is met as soon as the goal is reached; calories can only be judged once the day is over.
+      protein: api.proteinG >= api.goalProtein ? true : late && logged ? false : null,
+      calories: api.calories > api.goalCalories ? false : late && logged ? true : null,
+      weekProtein: api.weekProtein ?? 0,
+      weekCalories: api.weekCalories ?? 0,
+    };
+  }
   const log = state.nutrition ?? {};
   const today = log[nowIl.date] ?? {};
   const week = weekDates(nowIl);
   const days = (key) => week.filter((d) => log[d]?.[key] === true).length;
   return {
+    linked: false,
     protein: today.protein ?? null,
     calories: today.calories ?? null,
     weekProtein: days('protein'),
@@ -108,12 +130,12 @@ export function tasksStatus(state) {
 }
 
 /** Everything the messages and buttons are built from. */
-export function buildCtx(state, nowIl) {
+export function buildCtx(state, nowIl, nutritionApi = null) {
   return {
     nowIl,
     s: sportStatus(state, nowIl),
     e: englishStatus(state, nowIl),
-    n: nutritionStatus(state, nowIl),
+    n: nutritionStatus(state, nowIl, nutritionApi),
     t: tasksStatus(state),
   };
 }
@@ -159,7 +181,10 @@ function englishLine(e) {
 const mark = (v) => (v === true ? '✅' : v === false ? '❌' : '⏳');
 
 function nutritionLine(n) {
-  return `🥗 תזונה: חלבון ${mark(n.protein)} · קלוריות ${mark(n.calories)}`;
+  if (!n.linked) return `🥗 תזונה: חלבון ${mark(n.protein)} · קלוריות ${mark(n.calories)}`;
+  const g = (v) => Math.round(v);
+  const note = n.logged ? '' : '\n   (עוד לא נרשם אוכל באפליקציית התזונה)';
+  return `🥗 תזונה: חלבון ${g(n.proteinG)}/${g(n.goalProtein)} גרם ${mark(n.protein)} · קלוריות ${g(n.caloriesTotal)}/${g(n.goalCalories)} ${mark(n.calories)}${note}`;
 }
 
 function tasksLines(t) {
@@ -180,18 +205,18 @@ export function buttons({ s, e, n, t }) {
   } else undo.push({ text: '↩️ אימון', callback_data: 'undo' });
   if (!e.doneToday) rows.push([10, 20, 30, 45].map((m) => ({ text: `📚 ${m} דק׳`, callback_data: `en:${m}` })));
   else undo.push({ text: '↩️ אנגלית', callback_data: 'en:0' });
-  if (n.protein === null)
+  if (!n.linked && n.protein === null)
     rows.push([
       { text: '🥩 חלבון הושג ✅', callback_data: 'np:1' },
       { text: '🥩 חסר ❌', callback_data: 'np:0' },
     ]);
-  else undo.push({ text: '↩️ חלבון', callback_data: 'np:x' });
-  if (n.calories === null)
+  else if (!n.linked) undo.push({ text: '↩️ חלבון', callback_data: 'np:x' });
+  if (!n.linked && n.calories === null)
     rows.push([
       { text: '🔥 קלוריות בטווח ✅', callback_data: 'nc:1' },
       { text: '🔥 חריגה ❌', callback_data: 'nc:0' },
     ]);
-  else undo.push({ text: '↩️ קלוריות', callback_data: 'nc:x' });
+  else if (!n.linked) undo.push({ text: '↩️ קלוריות', callback_data: 'nc:x' });
   t.items.forEach((item, i) => {
     rows.push([{ text: `${item.done ? '☑️' : '⬜'} ${cut(item.title)}`, callback_data: `t:${i}` }]);
   });
@@ -205,8 +230,9 @@ const ASK_TASKS = 'יש מטלות להיום? כתבי אותן בהודעה א
 export function compose(kind, { nowIl, s, e, n, t }) {
   const body = [sportLine(s), englishLine(e), nutritionLine(n), tasksLines(t)].join('\n');
   const sportPending = !s.trainedToday && s.need > 0 && !s.skippedToday;
+  const eveningHour = nowIl.hour >= REMINDER_HOURS[REMINDER_HOURS.length - 1];
   const nutritionPending =
-    nowIl.hour >= REMINDER_HOURS[REMINDER_HOURS.length - 1] && (n.protein === null || n.calories === null);
+    eveningHour && (n.linked ? !n.logged || n.protein === null : n.protein === null || n.calories === null);
   if (kind === 'status') return `המצב כרגע 📍\n\n${body}`;
   if (kind === 'morning') return `בוקר טוב! ☀️ היעדים להיום:\n\n${body}\n\n${ASK_TASKS}`;
   if (kind === 'reminder') {
