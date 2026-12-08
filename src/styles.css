@@ -5065,3 +5065,26 @@ button.pet-avatar {
     animation: none;
   }
 }
+
+/* The streak in the top bar is a button that opens the "today" screen. */
+button.streak-stat {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 700;
+  color: inherit;
+  cursor: pointer;
+  min-width: 44px;
+  min-height: 44px;
+  justify-content: center;
+}
+
+button.streak-stat.on {
+  color: var(--orange);
+}
+
+.today-title {
+  margin: 0 0 12px;
+  font-size: 1.25rem;
+}

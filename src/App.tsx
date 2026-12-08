@@ -49,6 +49,7 @@ import {
   type Reward,
 } from './lib/gems';
 import { DailyRewards } from './components/DailyRewards';
+import { DailyGoalCard } from './components/LearningPath';
 import { PetBubble, PetCard } from './components/pet/PetCard';
 import { PetScreen } from './components/pet/PetScreen';
 import {
@@ -119,8 +120,8 @@ import { useProgress } from './lib/store';
 import { useAppUpdate } from './lib/update';
 import type { Exercise, Unit } from './types';
 
-/** 'pet' is opened from the path and 'shop' from the gem in the top bar, not from the bottom bar. */
-type Tab = 'path' | 'arcade' | 'shop' | 'league' | 'call' | 'profile' | 'pet';
+/** 'today' (goal, streak, chest, quests, pet) opens from the streak in the top bar; 'pet' from there, and 'shop' from the gem in the top bar, not from the bottom bar. */
+type Tab = 'path' | 'today' | 'arcade' | 'shop' | 'league' | 'call' | 'profile' | 'pet';
 
 /** Where a sign-up started, reported with `signup_complete`. */
 type AuthFrom = 'prompt' | 'profile' | 'onboarding';
@@ -171,7 +172,7 @@ interface IntroState {
 }
 
 /** Five tabs at most; the shop opens from the gem in the top bar and from the profile. */
-const ALL_TABS: { name: Exclude<Tab, 'pet' | 'shop'>; icon: IconName; label: string }[] = [
+const ALL_TABS: { name: Exclude<Tab, 'pet' | 'shop' | 'today'>; icon: IconName; label: string }[] = [
   { name: 'path', icon: 'house', label: 'לימוד' },
   { name: 'arcade', icon: 'gamepad-2', label: 'משחקים' },
   { name: 'league', icon: 'trophy', label: 'ליגה' },
@@ -905,6 +906,11 @@ function Screens() {
         hearts={progress.hearts + gems.bonusHearts}
         gems={gems.gems}
         onGems={goShop}
+        onToday={() => {
+          setIntro(null);
+          setScreen({ name: 'today' });
+        }}
+        todayActive={screen.name === 'today'}
         premium={premium}
         name={account.user?.displayName ?? null}
         avatar={avatarEmoji(gems)}
@@ -920,7 +926,9 @@ function Screens() {
             עכשיו תורכם!
           </p>
         )}
-        {screen.name === 'path' && (
+        {screen.name === 'today' && <h1 className="today-title">היום שלי</h1>}
+        {screen.name === 'today' && <DailyGoalCard progress={progress} due={srs.due} onReview={startReview} />}
+        {screen.name === 'today' && (
           <DailyRewards
             gems={gems}
             today={today}
@@ -933,7 +941,7 @@ function Screens() {
             }}
           />
         )}
-        {screen.name === 'path' && (
+        {screen.name === 'today' && (
           <PetCard
             pet={pet}
             xp={progress.xp}
