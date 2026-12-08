@@ -6,7 +6,8 @@
   "sent": {
     "2026-12-06:morning": true,
     "2026-12-06:r12": true,
-    "2026-12-06:r19": true
+    "2026-12-06:r19": true,
+    "2026-12-08:morning": true
   },
   "nutrition": {},
   "tasks": {
@@ -22,5 +23,5 @@
       }
     ]
   },
-  "awaitingTasks": null
+  "awaitingTasks": "2026-12-08"
 }
