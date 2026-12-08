@@ -171,13 +171,13 @@ interface IntroState {
   lessonId?: string;
 }
 
-/** Five tabs at most; the shop opens from the gem in the top bar and from the profile. */
-const ALL_TABS: { name: Exclude<Tab, 'pet' | 'shop' | 'today'>; icon: IconName; label: string }[] = [
-  { name: 'path', icon: 'house', label: 'לימוד' },
+/** Five tabs at most; the shop opens from the gem in the top bar and the profile from the avatar. */
+const ALL_TABS: { name: Exclude<Tab, 'pet' | 'shop' | 'profile'>; icon: IconName; label: string }[] = [
+  { name: 'today', icon: 'house', label: 'היום שלי' },
+  { name: 'path', icon: 'book-open', label: 'לימוד' },
   { name: 'arcade', icon: 'gamepad-2', label: 'משחקים' },
   { name: 'league', icon: 'trophy', label: 'ליגה' },
   { name: 'call', icon: 'phone', label: 'שיחה' },
-  { name: 'profile', icon: 'user', label: 'פרופיל' },
 ];
 
 // The league and AI calls need a backend, so static deploys without one leave them out.
@@ -226,7 +226,7 @@ function Screens() {
   /** Days a streak freeze covered since the app opened (shown once on the path). */
   const [frozeDays, setFrozeDays] = useState(0);
   const [screen, setScreen] = useState<Screen>(() =>
-    PASSWORD_RESET && isPasswordRecoveryLink() ? { name: 'reset-password' } : { name: 'path' },
+    PASSWORD_RESET && isPasswordRecoveryLink() ? { name: 'reset-password' } : { name: 'today' },
   );
   const [intro, setIntro] = useState<IntroState | null>(null);
   /** An invite code from a `?join=` link, until the learner joins (or signs in to join). */
@@ -927,6 +927,11 @@ function Screens() {
           </p>
         )}
         {screen.name === 'today' && <h1 className="today-title">היום שלי</h1>}
+        {screen.name === 'today' && (
+          <button type="button" className="btn primary today-continue" onClick={() => setScreen({ name: 'path' })}>
+            <Icon name="book-open" /> המשיכו ללמוד
+          </button>
+        )}
         {screen.name === 'today' && <DailyGoalCard progress={progress} due={srs.due} onReview={startReview} />}
         {screen.name === 'today' && (
           <DailyRewards
