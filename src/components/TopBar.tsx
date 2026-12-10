@@ -8,6 +8,9 @@ interface Props {
   gems: number;
   /** Opens the gem shop. */
   onGems: () => void;
+  /** Opens the "today" screen: daily goal, streak, chest, quests and the pet. */
+  onToday: () => void;
+  todayActive?: boolean;
   /** The signed-in learner is a premium member (shows a badge under the name). */
   premium?: boolean;
   /** The learner's display name; null for a guest. */
@@ -18,7 +21,7 @@ interface Props {
   onProfile: () => void;
 }
 
-export function TopBar({ streak, xp, hearts, gems, onGems, premium, name, avatar, onProfile }: Props) {
+export function TopBar({ streak, xp, hearts, gems, onGems, onToday, todayActive, premium, name, avatar, onProfile }: Props) {
   return (
     <header className="top-bar">
       <button type="button" className="profile-chip" onClick={onProfile} aria-label="לפרופיל">
@@ -33,9 +36,16 @@ export function TopBar({ streak, xp, hearts, gems, onGems, premium, name, avatar
         </span>
       </button>
       <div className="top-stats">
-        <span title="רצף ימים" className={streak > 0 ? 'stat streak-stat on' : 'stat streak-stat'}>
+        <button
+          type="button"
+          title="רצף ימים"
+          aria-label={`רצף של ${streak} ימים – ליעד היומי, לתיבה ולמשימות`}
+          aria-current={todayActive ? 'page' : undefined}
+          onClick={onToday}
+          className={streak > 0 ? 'stat streak-stat on' : 'stat streak-stat'}
+        >
           <Icon name="flame" filled={streak > 0} size={22} /> {streak}
-        </span>
+        </button>
         <span title="נקודות ניסיון" className="stat xp-stat">
           <Icon name="star" filled size={22} /> {xp}
         </span>

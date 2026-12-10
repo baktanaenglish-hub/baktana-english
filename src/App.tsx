@@ -49,6 +49,7 @@ import {
   type Reward,
 } from './lib/gems';
 import { DailyRewards } from './components/DailyRewards';
+import { DailyGoalCard } from './components/LearningPath';
 import { PetBubble, PetCard } from './components/pet/PetCard';
 import { PetScreen } from './components/pet/PetScreen';
 import {
@@ -119,8 +120,8 @@ import { useProgress } from './lib/store';
 import { useAppUpdate } from './lib/update';
 import type { Exercise, Unit } from './types';
 
-/** 'pet' is opened from the path and 'shop' from the gem in the top bar, not from the bottom bar. */
-type Tab = 'path' | 'arcade' | 'shop' | 'league' | 'call' | 'profile' | 'pet';
+/** 'today' (goal, streak, chest, quests, pet) opens from the streak in the top bar; 'pet' from there, and 'shop' from the gem in the top bar, not from the bottom bar. */
+type Tab = 'path' | 'today' | 'arcade' | 'shop' | 'league' | 'call' | 'profile' | 'pet';
 
 /** Where a sign-up started, reported with `signup_complete`. */
 type AuthFrom = 'prompt' | 'profile' | 'onboarding';
@@ -170,13 +171,13 @@ interface IntroState {
   lessonId?: string;
 }
 
-/** Five tabs at most; the shop opens from the gem in the top bar and from the profile. */
-const ALL_TABS: { name: Exclude<Tab, 'pet' | 'shop'>; icon: IconName; label: string }[] = [
-  { name: 'path', icon: 'house', label: 'לימוד' },
+/** Five tabs at most; the shop opens from the gem in the top bar and the profile from the avatar. */
+const ALL_TABS: { name: Exclude<Tab, 'pet' | 'shop' | 'profile'>; icon: IconName; label: string }[] = [
+  { name: 'today', icon: 'house', label: 'היום שלי' },
+  { name: 'path', icon: 'book-open', label: 'לימוד' },
   { name: 'arcade', icon: 'gamepad-2', label: 'משחקים' },
   { name: 'league', icon: 'trophy', label: 'ליגה' },
   { name: 'call', icon: 'phone', label: 'שיחה' },
-  { name: 'profile', icon: 'user', label: 'פרופיל' },
 ];
 
 // The league and AI calls need a backend, so static deploys without one leave them out.
@@ -225,7 +226,7 @@ function Screens() {
   /** Days a streak freeze covered since the app opened (shown once on the path). */
   const [frozeDays, setFrozeDays] = useState(0);
   const [screen, setScreen] = useState<Screen>(() =>
-    PASSWORD_RESET && isPasswordRecoveryLink() ? { name: 'reset-password' } : { name: 'path' },
+    PASSWORD_RESET && isPasswordRecoveryLink() ? { name: 'reset-password' } : { name: 'today' },
   );
   const [intro, setIntro] = useState<IntroState | null>(null);
   /** An invite code from a `?join=` link, until the learner joins (or signs in to join). */
@@ -905,6 +906,11 @@ function Screens() {
         hearts={progress.hearts + gems.bonusHearts}
         gems={gems.gems}
         onGems={goShop}
+        onToday={() => {
+          setIntro(null);
+          setScreen({ name: 'today' });
+        }}
+        todayActive={screen.name === 'today'}
         premium={premium}
         name={account.user?.displayName ?? null}
         avatar={avatarEmoji(gems)}
@@ -920,7 +926,14 @@ function Screens() {
             עכשיו תורכם!
           </p>
         )}
-        {screen.name === 'path' && (
+        {screen.name === 'today' && <h1 className="today-title">היום שלי</h1>}
+        {screen.name === 'today' && (
+          <button type="button" className="btn primary today-continue" onClick={() => setScreen({ name: 'path' })}>
+            <Icon name="book-open" /> המשיכו ללמוד
+          </button>
+        )}
+        {screen.name === 'today' && <DailyGoalCard progress={progress} due={srs.due} onReview={startReview} />}
+        {screen.name === 'today' && (
           <DailyRewards
             gems={gems}
             today={today}
@@ -933,7 +946,7 @@ function Screens() {
             }}
           />
         )}
-        {screen.name === 'path' && (
+        {screen.name === 'today' && (
           <PetCard
             pet={pet}
             xp={progress.xp}

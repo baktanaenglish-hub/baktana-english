@@ -47,8 +47,6 @@ export function offerPlacement(progress: Progress): boolean {
 
 export function LearningPath({ progress, due, onStart, onReview, onIntro, onPlacement, onUnitTest }: Props) {
   const current = currentLessonId(progress);
-  const goal = dailyGoalOf(progress);
-  const goalPercent = Math.min(100, (progress.xpToday / goal) * 100);
   const review = reviewButtonState(due, canPractice(progress));
   const currentRef = useRef<HTMLDivElement>(null);
   /** What a tap on a locked bubble explains, for a few seconds. */
@@ -83,37 +81,6 @@ export function LearningPath({ progress, due, onStart, onReview, onIntro, onPlac
           </button>
         </section>
       )}
-      <section className="today-card">
-        <div className="today-goal">
-          <div className="today-head">
-            <strong>
-              <Icon name="target" /> יעד יומי
-            </strong>
-            <span className="muted" dir="ltr">
-              {Math.min(progress.xpToday, goal)}/{goal} XP
-            </span>
-          </div>
-          <div className="progress-track small" aria-hidden="true">
-            <div className="progress-fill gold" style={{ width: `${goalPercent}%` }} />
-          </div>
-        </div>
-        <button
-          type="button"
-          className="btn secondary practice-btn"
-          onClick={onReview}
-          disabled={review.disabled}
-          title={
-            review.disabled
-              ? 'סיימו שיעור כדי לפתוח תרגול'
-              : due > 0
-                ? 'חזרה על מילים ומשפטים שהגיע זמנם'
-                : 'חזרה על שיעורים שסיימתם'
-          }
-        >
-          <Icon name={review.icon} /> {review.label}
-        </button>
-      </section>
-
       {course.map((unit) => (
         <section key={unit.id} className="unit">
           <div className="unit-banner" style={{ background: unit.color }}>
@@ -227,5 +194,50 @@ function UnitTestNode({ passed, open, color, onStart, onLocked }: UnitTestNodePr
       </button>
       <span className="node-title">מבחן יחידה</span>
     </div>
+  );
+}
+
+interface DailyGoalProps {
+  progress: Progress;
+  due: number;
+  onReview: () => void;
+}
+
+/** Today's XP goal and the review/practice button, shown on the "today" screen. */
+export function DailyGoalCard({ progress, due, onReview }: DailyGoalProps) {
+  const goal = dailyGoalOf(progress);
+  const goalPercent = Math.min(100, (progress.xpToday / goal) * 100);
+  const review = reviewButtonState(due, canPractice(progress));
+  return (
+    <section className="today-card">
+        <div className="today-goal">
+          <div className="today-head">
+            <strong>
+              <Icon name="target" /> יעד יומי
+            </strong>
+            <span className="muted" dir="ltr">
+              {Math.min(progress.xpToday, goal)}/{goal} XP
+            </span>
+          </div>
+          <div className="progress-track small" aria-hidden="true">
+            <div className="progress-fill gold" style={{ width: `${goalPercent}%` }} />
+          </div>
+        </div>
+        <button
+          type="button"
+          className="btn secondary practice-btn"
+          onClick={onReview}
+          disabled={review.disabled}
+          title={
+            review.disabled
+              ? 'סיימו שיעור כדי לפתוח תרגול'
+              : due > 0
+                ? 'חזרה על מילים ומשפטים שהגיע זמנם'
+                : 'חזרה על שיעורים שסיימתם'
+          }
+        >
+          <Icon name={review.icon} /> {review.label}
+        </button>
+      </section>
   );
 }
