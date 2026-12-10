@@ -692,6 +692,21 @@ button:disabled {
   font-weight: 700;
 }
 
+/* The word being asked is the big one, in either language; its translation (the answer) is the small one. */
+.new-word .new-word-he.prompt-word {
+  order: -1;
+  color: var(--select-text);
+  font-size: var(--text-3xl);
+}
+
+.new-word .new-word-en:not(.prompt-word) {
+  font-size: var(--text-xl);
+}
+
+.new-word-badge {
+  order: -2;
+}
+
 /* Leaving a lesson half-way. */
 .quit-confirm {
   text-align: center;
