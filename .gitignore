@@ -21,4 +21,3 @@ server/data/
 # Playwright output
 test-results/
 playwright-report/
-bot/state.json

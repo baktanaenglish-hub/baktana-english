@@ -41,7 +41,7 @@ export default tseslint.config(
   },
   {
     // Node-side code: server, configs and tooling.
-    files: ['server/**/*.{js,ts}', '*.config.{js,ts}', 'tools/**/*.{js,mjs,cjs}', 'bot/**/*.mjs', 'e2e/**/*.ts'],
+    files: ['server/**/*.{js,ts}', '*.config.{js,ts}', 'tools/**/*.{js,mjs,cjs}', 'e2e/**/*.ts'],
     languageOptions: { globals: { ...globals.node } },
   },
   {
